@@ -51,8 +51,35 @@ need() { have "$1" || { echo "$PROG: $1 not installed" >&2; return 2; }; }
 
 cmd_ping() {
     need "$PING" || return 2
-    local h="${1:-}" c="${2:-4}"
-    [[ -n "$h" ]] || { echo "Usage: $PROG ping HOST [COUNT]" >&2; return 1; }
+    local h="${1:-}" c="${2:-4}" json=0
+    for a in "$@"; do [[ "$a" == "--json" || "$a" == "-j" ]] && json=1; done
+    [[ "$h" == "--json" || "$h" == "-j" ]] && { json=1; h="${2:-4}"; c=4; }
+    [[ -n "$h" && "$h" != "--json" && "$h" != "-j" ]] || { echo "Usage: $PROG ping HOST [COUNT] [--json]" >&2; return 1; }
+    [[ "$c" =~ ^[0-9]+$ ]] || c=4
+    if [[ "$json" == 1 ]]; then
+        local out
+        out=$("$PING" -c "$c" "$h" 2>&1)
+        echo "$out" | awk -v h="$h" '
+            /packets transmitted/ {
+                for(i=1;i<=NF;i++){
+                    if ($i=="transmitted,") tx=$(i-2);
+                    if ($i=="received,") rx=$(i-1);
+                    if ($i ~ /%$/) { gsub(/%/,"",$i); loss=$i }
+                }
+            }
+            /min\/avg\/max/ {
+                if (match($0,/=[ \t]*[0-9.]+\/[0-9.]+\/[0-9.]+/)) {
+                    s=substr($0,RSTART+1,RLENGTH-1); gsub(/[= \t]/,"",s);
+                    split(s,p,"/"); rmin=p[1]; ravg=p[2]; rmax=p[3]
+                }
+            }
+            END {
+                printf "{\"host\":\"%s\",\"tx\":%s,\"rx\":%s,\"loss_pct\":%s,\"rtt_min\":%s,\"rtt_avg\":%s,\"rtt_max\":%s}\n",
+                    h, (tx==""?0:tx), (rx==""?0:rx), (loss==""?100:loss),
+                    (rmin==""?"null":rmin), (ravg==""?"null":ravg), (rmax==""?"null":rmax)
+            }'
+        return 0
+    fi
     "$PING" -c "$c" "$h"
 }
 
