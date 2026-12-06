@@ -10,6 +10,8 @@
 #   sigmaos-netdiag tcping HOST PORT      TCP connect timing (bash /dev/tcp)
 #   sigmaos-netdiag arping HOST           ARP-level reachability (sudo)
 #   sigmaos-netdiag fping HOST...         Parallel ping to many hosts
+#   sigmaos-netdiag dns NAME [TYPE]       DNS lookup (dig/host/nslookup/getent)
+#   sigmaos-netdiag whois DOMAIN          WHOIS via RDAP/HTTP fallback
 #   -h, --help                            Show this help
 #
 # Exit code: 0 ok, 1 usage, 2 no backend found.
@@ -23,6 +25,10 @@ TRACEROUTE="${SIGMAOS_TRACEROUTE:-traceroute}"
 TRACEPATH="${SIGMAOS_TRACEPATH:-tracepath}"
 ARPING="${SIGMAOS_ARPING:-arping}"
 FPING="${SIGMAOS_FPING:-fping}"
+DIG="${SIGMAOS_DIG:-dig}"
+HOST="${SIGMAOS_HOST:-host}"
+NSLOOKUP="${SIGMAOS_NSLOOKUP:-nslookup}"
+CURL="${SIGMAOS_CURL:-curl}"
 
 usage() {
     cat <<EOF
@@ -34,6 +40,8 @@ Usage: $PROG <command> [args]
   tcping HOST PORT     TCP connect timing
   arping HOST          ARP reachability
   fping HOST...        Parallel ping
+  dns NAME [TYPE]      DNS lookup (A/AAAA/MX/TXT/...)
+  whois DOMAIN         WHOIS via RDAP
   -h, --help           Show this help
 EOF
 }
@@ -87,6 +95,52 @@ cmd_fping() {
     "$FPING" -a "$@"
 }
 
+cmd_dns() {
+    local name="${1:-}" type="${2:-A}"
+    [[ -n "$name" ]] || { echo "Usage: $PROG dns NAME [TYPE]" >&2; return 1; }
+    if have "$DIG"; then
+        "$DIG" +short "$type" "$name"
+    elif have "$HOST"; then
+        "$HOST" "$name" 2>/dev/null | head -10
+    elif have "$NSLOOKUP"; then
+        "$NSLOOKUP" -type="$type" "$name" 2>/dev/null | tail -n +4
+    elif have getent; then
+        getent hosts "$name"
+    else
+        echo "$PROG: no DNS backend" >&2; return 2
+    fi
+}
+
+cmd_whois() {
+    local d="${1:-}"
+    [[ -n "$d" ]] || { echo "Usage: $PROG whois DOMAIN" >&2; return 1; }
+    if have whois; then whois "$d"
+    elif have "$CURL"; then
+        # RDAP bootstrap: try known registries in order
+        local url=""
+        case "$d" in
+            *.com|*.net|*.org) url="https://rdap.verisign.com/com/v1/domain/$d" ;;
+            *.io)              url="https://rdap.identitydigital.services/rdap/domain/$d" ;;
+            *)                 url="https://rdap.org/domain/$d" ;;
+        esac
+        "$CURL" -fsSL --max-time 15 "$url" 2>/dev/null | \
+            python3 -c 'import json,sys
+try:
+    d=json.load(sys.stdin)
+except Exception:
+    sys.exit(1)
+print("Domain:", d.get("ldhName","?"))
+for e in d.get("entities",[]):
+    for v in (e.get("vcardArray") or [None,[]])[1]:
+        if v and v[0]=="fn": print("Registrant:", v[3])
+for ev in d.get("events",[]):
+    print(ev.get("eventAction","?")+":", ev.get("eventDate","?")[:10])
+' 2>/dev/null || echo "$PROG: no whois backend (install whois or curl+python3)" >&2
+    else
+        echo "$PROG: no whois backend" >&2; return 2
+    fi
+}
+
 case "${1:-}" in
     ping)   shift; cmd_ping "$@" ;;
     mtr)    shift; cmd_mtr "$@" ;;
@@ -94,7 +148,9 @@ case "${1:-}" in
     tcping) shift; cmd_tcping "$@" ;;
     arping) shift; cmd_arping "$@" ;;
     fping)  shift; cmd_fping "$@" ;;
+    dns)    shift; cmd_dns "$@" ;;
+    whois)  shift; cmd_whois "$@" ;;
     -h|--help|help) usage; exit 0 ;;
-    "")     echo "Usage: $PROG ping|mtr|trace|tcping|arping|fping ..." >&2; usage >&2; exit 1 ;;
+    "")     echo "Usage: $PROG ping|mtr|trace|tcping|arping|fping|dns|whois ..." >&2; usage >&2; exit 1 ;;
     *) echo "$PROG: unknown command: $1" >&2; usage >&2; exit 1 ;;
 esac
