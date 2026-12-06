@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# sigmaos-netdiag — network path diagnostics for SigmaOS.
+# Unified wrapper for ping/mtr/traceroute/tracepath/arping/fping.
+# Inspired by mtr(8), traceroute(8), fping(1), and SmokePing-style tools.
+#
+# Commands:
+#   sigmaos-netdiag ping HOST [COUNT]     ICMP ping (default 4)
+#   sigmaos-netdiag mtr HOST [REPORTS]    MTR path + loss (default 10 cycles)
+#   sigmaos-netdiag trace HOST            Traceroute (mtr/traceroute fallback)
+#   sigmaos-netdiag tcping HOST PORT      TCP connect timing (bash /dev/tcp)
+#   sigmaos-netdiag arping HOST           ARP-level reachability (sudo)
+#   sigmaos-netdiag fping HOST...         Parallel ping to many hosts
+#   -h, --help                            Show this help
+#
+# Exit code: 0 ok, 1 usage, 2 no backend found.
+
+set -u
+PROG="sigmaos-netdiag"
+SUDO="${SIGMAOS_SUDO:-sudo}"
+PING="${SIGMAOS_PING:-ping}"
+MTR="${SIGMAOS_MTR:-mtr}"
+TRACEROUTE="${SIGMAOS_TRACEROUTE:-traceroute}"
+TRACEPATH="${SIGMAOS_TRACEPATH:-tracepath}"
+ARPING="${SIGMAOS_ARPING:-arping}"
+FPING="${SIGMAOS_FPING:-fping}"
+
+usage() {
+    cat <<EOF
+Usage: $PROG <command> [args]
+
+  ping HOST [COUNT]    ICMP ping
+  mtr HOST [REPORTS]   MTR path analysis
+  trace HOST           Traceroute
+  tcping HOST PORT     TCP connect timing
+  arping HOST          ARP reachability
+  fping HOST...        Parallel ping
+  -h, --help           Show this help
+EOF
+}
+
+have() { command -v "$1" >/dev/null 2>&1; }
+need() { have "$1" || { echo "$PROG: $1 not installed" >&2; return 2; }; }
+
+cmd_ping() {
+    need "$PING" || return 2
+    local h="${1:-}" c="${2:-4}"
+    [[ -n "$h" ]] || { echo "Usage: $PROG ping HOST [COUNT]" >&2; return 1; }
+    "$PING" -c "$c" "$h"
+}
+
+cmd_mtr() {
+    need "$MTR" || return 2
+    local h="${1:-}" r="${2:-10}"
+    [[ -n "$h" ]] || { echo "Usage: $PROG mtr HOST [REPORTS]" >&2; return 1; }
+    "$MTR" -r -c "$r" "$h" 2>/dev/null || "$MTR" "$h"
+}
+
+cmd_trace() {
+    local h="${1:-}"
+    [[ -n "$h" ]] || { echo "Usage: $PROG trace HOST" >&2; return 1; }
+    if have "$MTR"; then "$MTR" -r "$h" 2>/dev/null
+    elif have "$TRACEROUTE"; then "$TRACEROUTE" "$h"
+    elif have "$TRACEPATH"; then "$TRACEPATH" "$h"
+    else echo "$PROG: no traceroute backend" >&2; return 2; fi
+}
+
+cmd_tcping() {
+    local h="${1:-}" p="${2:-}"
+    [[ -n "$h" && -n "$p" ]] || { echo "Usage: $PROG tcping HOST PORT" >&2; return 1; }
+    local t0=$(date +%s%N)
+    timeout 5 bash -c "exec 3<>/dev/tcp/$h/$p" 2>/dev/null || {
+        echo "$PROG: $h:$p unreachable" >&2; return 1; }
+    local t1=$(date +%s%N)
+    echo "$PROG: $h:$p open ($(awk "BEGIN{printf \"%.1f\", ($t1-$t0)/1000000}") ms)"
+}
+
+cmd_arping() {
+    need "$ARPING" || return 2
+    local h="${1:-}"
+    [[ -n "$h" ]] || { echo "Usage: $PROG arping HOST" >&2; return 1; }
+    $SUDO "$ARPING" -c 3 "$h"
+}
+
+cmd_fping() {
+    need "$FPING" || return 2
+    [[ $# -gt 0 ]] || { echo "Usage: $PROG fping HOST..." >&2; return 1; }
+    "$FPING" -a "$@"
+}
+
+case "${1:-}" in
+    ping)   shift; cmd_ping "$@" ;;
+    mtr)    shift; cmd_mtr "$@" ;;
+    trace)  shift; cmd_trace "$@" ;;
+    tcping) shift; cmd_tcping "$@" ;;
+    arping) shift; cmd_arping "$@" ;;
+    fping)  shift; cmd_fping "$@" ;;
+    -h|--help|help) usage; exit 0 ;;
+    "")     echo "Usage: $PROG ping|mtr|trace|tcping|arping|fping ..." >&2; usage >&2; exit 1 ;;
+    *) echo "$PROG: unknown command: $1" >&2; usage >&2; exit 1 ;;
+esac
