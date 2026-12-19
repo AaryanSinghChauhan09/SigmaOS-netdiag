@@ -1,6 +1,6 @@
 ---
 name: sigmaos-netdiag-maintenance
-description: Maintain SigmaOS-netdiag (sigmaos): Network path diagnostics — ping/mtr/trace/tcping/arping/fping.
+description: "Maintain SigmaOS-netdiag (sigmaos): Network path diagnostics — ping/mtr/trace/tcping/arping/fping."
 ---
 
 # SigmaOS-netdiag Maintenance & Parity Skill
