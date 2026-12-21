@@ -3,7 +3,7 @@ name = "sigmaos-netdiag"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "Network path diagnostics â ping/mtr/trace/tcping/arping/fping."
+description = "Network path diagnostics — ping/mtr/trace/tcping/arping/fping."
 [[bin]]
 name = "sigmaos-netdiag"
 path = "src/main.rs"
