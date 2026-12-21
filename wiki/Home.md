@@ -4,7 +4,7 @@ Network path diagnostics — ping/mtr/trace/tcping/arping/fping.
 
 ## Overview
 
-`SigmaOS-netdiag` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-netdiag` — Network path diagnostics — ping/mtr/trace/tcping/arping/fping. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, tested code, and SigmaOS identity only.
 
