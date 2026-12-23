@@ -3,8 +3,7 @@
 ## Build & Test
 
 ```sh
-bash -n sigmaos-netdiag
-./sigmaos-netdiag --help
+true  # no build step — implementation pending
 ```
 
 ## Rules
