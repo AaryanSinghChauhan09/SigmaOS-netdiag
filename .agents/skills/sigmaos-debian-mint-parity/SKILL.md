@@ -1,6 +1,6 @@
 ---
 name: sigmaos-debian-mint-parity
-description: Debian trixie and Linux Mint parity rules for SigmaOS-netdiag (sigmaos, Rust).
+description: Debian trixie and Linux Mint parity rules for SigmaOS-netdiag (sigmaos, Shell).
 ---
 
 # SigmaOS-netdiag — Debian & Linux Mint Parity Skill
