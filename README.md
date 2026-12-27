@@ -2,8 +2,8 @@
 
 - **Description:** Network path diagnostics — ping/mtr/trace/tcping/arping/fping.
 - **Kind:** system_tool
-- **Language:** Rust · **Maturity:** Stable
-- **Implementation:** Rust crate — 1 source file(s), ~50 non-empty LOC + shell tool(s): `sigmaos-netdiag`
+- **Language:** shell · **Maturity:** Stable
+- **Implementation:** shell tool(s): `sigmaos-netdiag`
 - **Tests:** `tests/` present
 - **Provides:** `network-diagnostics`
 
@@ -30,10 +30,6 @@ bash -n clean; live-verified where backend present
 ## Quick start
 
 ```sh
-(no build recipe — see AGENTS.md)
-```
-
-```sh
 ./sigmaos-netdiag --help
 ```
 
@@ -45,7 +41,8 @@ bash -n clean; live-verified where backend present
 ## Build & Test
 
 ```sh
-(no build recipe — see AGENTS.md)
+bash -n sigmaos-netdiag
+./sigmaos-netdiag
 ```
 
 ## Agent notes
