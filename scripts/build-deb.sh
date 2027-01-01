@@ -71,7 +71,7 @@ Maintainer: SigmaOS Contributors <sigmaos@users.noreply.github.com>
 Section: utils
 Priority: optional
 Description: Network path diagnostics — ping/mtr/trace/tcping/arping/fping.
- Network path diagnostics — ping/mtr/trace/tcping/arping/fping.
+ SigmaOS component: Network path diagnostics — ping/mtr/trace/tcping/arping/fping.
 CTL
 
 PKG_DESC="$(sed -n 's/^Description: //p' "${STAGE}/DEBIAN/control" | head -1)"
