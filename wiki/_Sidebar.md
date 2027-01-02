@@ -1,6 +1,7 @@
 ## SigmaOS-netdiag
 
 - [Home](Home.md)
+- [Development-Plan](Development-Plan.md) — SigmaOS-netdiag — Development Plan
 - [netdiag_Wiki](netdiag_Wiki.md) — SigmaOS-netdiag Component Wiki
 
 ## Fleet
